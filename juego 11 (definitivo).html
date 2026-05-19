@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Europa 2026: Crónicas del Gran Pacto</title>
+    <style>
+        :root {
+            --eu-blue: #003399;
+            --eu-gold: #FFCC00;
+            --eu-gradient: linear-gradient(135deg, #001f5c 0%, #003399 100%);
+            --text-light: #f0f2f5;
+            --bg-dark: #020617;
+            --danger: #ff4b2b;
+            --success: #2ecc71;
+            --glass: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        body, html {
+            margin: 0; padding: 0; height: 100%;
+            font-family: 'Inter', system-ui, sans-serif;
+            color: var(--text-light);
+            background: var(--bg-dark);
+            overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        #stars-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 0; background: radial-gradient(circle at center, #001f5c 0%, #020617 100%);
+        }
+
+        .star {
+            position: absolute; background: white; border-radius: 50%;
+            animation: move var(--duration) linear infinite; opacity: 0.5;
+        }
+
+        @keyframes move { from { transform: translateY(0); } to { transform: translateY(-100vh); } }
+
+        #game-container {
+            position: relative; z-index: 10;
+            width: 95%; max-width: 900px; height: 85vh;
+            background: var(--glass); backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border); border-radius: 24px;
+            padding: 30px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            display: flex; flex-direction: column; overflow-y: auto;
+        }
+
+        h1 {
+            font-size: 2rem; text-align: center; margin-bottom: 5px;
+            background: linear-gradient(to bottom, #fff, var(--eu-gold));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            text-transform: uppercase; letter-spacing: 4px;
+        }
+
+        .stats-bar {
+            display: grid; grid-template-columns: repeat(4, 1fr);
+            gap: 10px; margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.03); padding: 10px;
+            border-radius: 12px; text-align: center; border: 1px solid var(--glass-border);
+        }
+
+        .stat-icon { font-size: 1.5rem; display: block; margin-bottom: 5px; }
+        .stat-label { font-size: 0.65rem; color: #94a3b8; text-transform: uppercase; }
+        .stat-value { font-size: 1.1rem; font-weight: 700; color: var(--eu-gold); }
+
+        #story-text {
+            font-size: 1.1rem; line-height: 1.7; margin: 15px 0;
+            color: #e2e8f0; min-height: 120px;
+        }
+
+        .options-grid { display: grid; gap: 10px; }
+
+        button {
+            background: var(--eu-gradient); color: white;
+            border: 1px solid rgba(255, 204, 0, 0.2);
+            padding: 14px 20px; border-radius: 12px;
+            font-size: 0.95rem; cursor: pointer; transition: 0.3s;
+            text-align: left;
+        }
+
+        button:hover {
+            transform: translateY(-2px); border-color: var(--eu-gold);
+            box-shadow: 0 5px 15px rgba(255, 204, 0, 0.2);
+        }
+
+        .hidden { display: none !important; }
+        
+        #game-container::-webkit-scrollbar { width: 6px; }
+        #game-container::-webkit-scrollbar-thumb { background: var(--glass-border); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="stars-container"></div>
+
+<div id="game-container">
+    <div id="setup-screen" class="screen">
+        <h1>Europa 2026</h1>
+        <p style="text-align: center; color: #94a3b8;">Simulador de Crisis Geopolítica v2.5</p>
+        <div style="display:flex; flex-direction:column; gap:15px; margin-top:30px;">
+            <input type="text" id="player-name" placeholder="Tu Apellido..." style="background:rgba(0,0,0,0.3); border:1px solid var(--glass-border); padding:15px; border-radius:10px; color:white; text-align:center;">
+            <button onclick="startGame()" style="text-align: center; font-weight: bold;">ASUMIR EL MANDO</button>
+        </div>
+    </div>
+
+    <div id="game-screen" class="screen hidden">
+        <div class="stats-bar">
+            <div class="stat-card">
+                <span class="stat-icon">⚖️</span>
+                <span class="stat-label">Orden</span>
+                <span id="stat-est" class="stat-value">50</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-icon">💶</span>
+                <span class="stat-label">Economía</span>
+                <span id="stat-eco" class="stat-value">50</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-icon">🌱</span>
+                <span class="stat-label">Planeta</span>
+                <span id="stat-cli" class="stat-value">50</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-icon">🗳️</span>
+                <span class="stat-label">Apoyo</span>
+                <span id="stat-pop" class="stat-value">50</span>
+            </div>
+        </div>
+        <div id="story-text"></div>
+        <div id="options" class="options-grid"></div>
+    </div>
+</div>
+
+<script>
+    let stats = { estabilidad: 50, economia: 50, clima: 50, popularidad: 50 };
+    let playerName = "";
+
+    const scenes = {
+        inicio: {
+            text: "Bruselas, Invierno 2026. La red eléctrica europea ha colapsado tras un ciberataque masivo. El 40% del continente está a oscuras. Los mercados financieros entran en pánico.",
+            options: [
+                { text: "🤝 Declarar el 'Estado de Solidaridad' (Compartir recursos)", next: "solidaridad", mod: { popularidad: 15, economia: -10, estabilidad: 5 } },
+                { text: "🛡️ Priorizar la seguridad militar y el cierre de fronteras", next: "seguridad", mod: { estabilidad: 15, popularidad: -10, economia: -5 } },
+                { text: "⚡ Invertir fondos de emergencia en energía nuclear rápida", next: "energia", mod: { economia: -20, clima: -10, estabilidad: 10 } }
+            ]
+        },
+        solidaridad: {
+            text: "La decisión calma a los países del sur, pero el norte protesta por la carga fiscal. Surge una huelga masiva de transportistas que amenaza el suministro de alimentos.",
+            options: [
+                { text: "🚛 Automatizar convoyes con camiones autónomos", next: "automatizacion", mod: { economia: 10, popularidad: -15, estabilidad: 10 } },
+                { text: "🥗 Fomentar el consumo local y huertos urbanos de urgencia", next: "huertos", mod: { clima: 15, popularidad: 10, economia: -10 } }
+            ]
+        },
+        seguridad: {
+            text: "El orden se mantiene, pero el aislamiento provoca una escasez de componentes electrónicos. Una mega-corporación asiática ofrece ayuda a cambio de puertos estratégicos.",
+            options: [
+                { text: "🏗️ Aceptar el trato (Infraestructura por tecnología)", next: "trato_corporativo", mod: { economia: 20, estabilidad: -10, popularidad: -10 } },
+                { text: "🏭 Nacionalizar las fábricas de microchips europeas", next: "nacionalizacion", mod: { estabilidad: 15, economia: -15, popularidad: 5 } }
+            ]
+        },
+        energia: {
+            text: "La red se estabiliza, pero los residuos nucleares se acumulan. Un grupo de científicos propone un método experimental para enterrarlos en la corteza terrestre profunda.",
+            options: [
+                { text: "🧪 Autorizar el experimento 'Geos-Void'", next: "experimento_geo", mod: { clima: -20, estabilidad: 15, economia: 10 } },
+                { text: "🚢 Exportar los residuos a países terceros", next: "escandalo_residuos", mod: { popularidad: -20, clima: 5, estabilidad: 5 } }
+            ]
+        },
+        // --- NUEVAS PREGUNTAS (EXTENSIÓN) ---
+        automatizacion: {
+            text: "Los camiones autónomos funcionan, pero los sindicatos declaran la 'Guerra al Algoritmo'. Sabotean las estaciones de carga. ¿Cómo respondes?",
+            options: [
+                { text: "👮 Desplegar drones de vigilancia en las carreteras", next: "vigilancia_ia", mod: { estabilidad: 15, popularidad: -15 } },
+                { text: "💰 Crear una 'Renta Básica Universal' para los desplazados", next: "renta_basica", mod: { popularidad: 20, economia: -25 } }
+            ]
+        },
+        huertos: {
+            text: "Europa se vuelve verde, pero la falta de carne provoca tensiones sociales. La industria cárnica presiona fuertemente a la Comisión.",
+            options: [
+                { text: "🧬 Financiar carne cultivada en laboratorio a gran escala", next: "carne_lab", mod: { clima: 15, economia: -10, popularidad: 5 } },
+                { text: "🌾 Prohibir la importación de soja para ganado", next: "guerra_comercial", mod: { clima: 10, estabilidad: -15 } }
+            ]
+        },
+        trato_corporativo: {
+            text: "La economía vuela, pero la corporación empieza a dictar leyes. El puerto de Róterdam es ahora territorio privado corporativo.",
+            options: [
+                { text: "🏛️ Crear una Constitución Europea Digital", next: "final_tecnocracia", mod: { estabilidad: 20, popularidad: -10 } },
+                { text: "🕵️ Infiltrar espías para recuperar el control del puerto", next: "espionaje", mod: { estabilidad: -15, popularidad: 10 } }
+            ]
+        },
+        nacionalizacion: {
+            text: "La autosuficiencia es real, pero los precios suben. La clase media no puede comprar tecnología básica. Se crea un mercado negro de smartphones.",
+            options: [
+                { text: "📱 Lanzar el 'Euro-Phone' subvencionado y básico", next: "euro_phone", mod: { popularidad: 15, economia: -10 } },
+                { text: "🚫 Criminalizar la posesión de tecnología extranjera", next: "final_imperio", mod: { estabilidad: 20, popularidad: -25 } }
+            ]
+        },
+        experimento_geo: {
+            text: "El experimento causa micro-seísmos en los Alpes. La población está aterrorizada pero la energía es barata y limpia por ahora.",
+            options: [
+                { text: "🏔️ Evacuar las zonas de montaña y crear reservas naturales", next: "final_colapso_verde", mod: { clima: 25, popularidad: -15 } },
+                { text: "📢 Lanzar una campaña de propaganda diciendo que son 'latidos del planeta'", next: "propaganda", mod: { popularidad: 10, estabilidad: 5 } }
+            ]
+        },
+        escandalo_residuos: {
+            text: "Se filtra la noticia. La indignación es global. Los jóvenes lideran una revolución en las calles de Bruselas.",
+            options: [
+                { text: "🗳️ Convocar un Referéndum sobre el futuro de la Unión", next: "final_federacion", mod: { popularidad: 25, estabilidad: -10 } },
+                { text: "🛡️ Declarar la Ley Marcial para proteger las instituciones", next: "final_tecnocracia", mod: { estabilidad: 20, popularidad: -30 } }
+            ]
+        },
+        renta_basica: {
+            text: "La gente está feliz pero el Tesoro está vacío. Necesitas nuevos ingresos urgentemente.",
+            options: [
+                { text: "💎 Tasa Tobin masiva a las transacciones financieras", next: "final_comunismo", mod: { economia: 10, popularidad: 15 } },
+                { text: "🌕 Iniciar minería de asteroides para obtener oro", next: "final_utopia", mod: { economia: 30, clima: -5 } }
+            ]
+        },
+        vigilancia_ia: {
+            text: "El orden vuelve, pero la IA empieza a detectar 'crímenes de pensamiento' en redes sociales.",
+            options: [
+                { text: "🧠 Entregar el gobierno a la IA (Proyecto Atenea)", next: "final_tecnocracia", mod: { estabilidad: 30, economia: 10 } },
+                { text: "🔌 Desconectar la IA y volver a la gestión humana", next: "final_federacion", mod: { popularidad: 20, estabilidad: -20 } }
+            ]
+        },
+        carne_lab: {
+            text: "Europa es el líder mundial en biotecnología. El hambre ha desaparecido, pero los granjeros tradicionales se levantan en armas.",
+            options: [
+                { text: "🚜 Convertir granjas en centros de captura de carbono", next: "final_utopia", mod: { clima: 30, popularidad: 10 } },
+                { text: "🎖️ Reprimir las protestas agrarias", next: "final_imperio", mod: { estabilidad: 15, popularidad: -20 } }
+            ]
+        },
+
+        // Finales
+        final_utopia: { text: "🏆 FINAL: EL RENACIMIENTO. Has guiado a la humanidad a una nueva era de abundancia y paz. Europa es el faro del mundo.", options: [] },
+        final_imperio: { text: "👑 FINAL: EL NUEVO ROMA. Europa es la potencia absoluta, rica y blindada, pero vive en una guerra fría constante.", options: [] },
+        final_tecnocracia: { text: "👁️ FINAL: EL OJO DE BRUSELAS. La paz es absoluta, pero la libertad es un recuerdo. Las máquinas gobiernan por nuestro bien.", options: [] },
+        final_federacion: { text: "🇪🇺 FINAL: LOS ESTADOS UNIDOS DE EUROPA. Una unión diversa y democrática que ha superado el nacionalismo.", options: [] },
+        final_colapso_verde: { text: "🍃 FINAL: EL GRAN RETORNO. Sin tecnología, la naturaleza vuelve. La vida es dura, pero el planeta respira.", options: [] },
+        final_comunismo: { text: "🛠️ FINAL: EL BLOQUE COLECTIVO. Todo es de todos. La eficiencia es baja, pero nadie pasa hambre bajo tu puño de hierro.", options: [] }
+    };
+
+    function startGame() {
+        playerName = document.getElementById('player-name').value.trim() || "Spinelli";
+        document.getElementById('setup-screen').classList.add('hidden');
+        document.getElementById('game-screen').classList.remove('hidden');
+        loadScene('inicio');
+    }
+
+    function loadScene(sceneKey) {
+        const scene = scenes[sceneKey] || scenes['inicio'];
+        const textElement = document.getElementById('story-text');
+        const optionsElement = document.getElementById('options');
+        
+        textElement.innerHTML = `<strong>COMISIONADO ${playerName.toUpperCase()}:</strong><br>${scene.text}`;
+        optionsElement.innerHTML = '';
+
+        scene.options.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.innerText = opt.text;
+            btn.onclick = () => {
+                applyMod(opt.mod);
+                if (!checkGameOver()) loadScene(opt.next);
+            };
+            optionsElement.appendChild(btn);
+        });
+
+        if (scene.options.length === 0) {
+            const btn = document.createElement('button');
+            btn.innerHTML = "🔄 REINICIAR HISTORIA";
+            btn.style.textAlign = "center";
+            btn.onclick = () => location.reload();
+            optionsElement.appendChild(btn);
+        }
+    }
+
+    function applyMod(mod) {
+        for (let s in mod) {
+            let key = "";
+            if(s === "estabilidad") key = "estabilidad";
+            if(s === "economia") key = "economia";
+            if(s === "clima") key = "clima";
+            if(s === "popularidad") key = "popularidad";
+            
+            stats[s] = Math.min(100, Math.max(0, stats[s] + mod[s]));
+            updateStatsUI();
+        }
+    }
+
+    function updateStatsUI() {
+        document.getElementById('stat-est').innerText = stats.estabilidad;
+        document.getElementById('stat-eco').innerText = stats.economia;
+        document.getElementById('stat-cli').innerText = stats.clima;
+        document.getElementById('stat-pop').innerText = stats.popularidad;
+        
+        const indicators = [
+            {id: 'stat-est', val: stats.estabilidad},
+            {id: 'stat-eco', val: stats.economia},
+            {id: 'stat-cli', val: stats.clima},
+            {id: 'stat-pop', val: stats.popularidad}
+        ];
+
+        indicators.forEach(item => {
+            document.getElementById(item.id).style.color = item.val < 20 ? "var(--danger)" : "var(--eu-gold)";
+        });
+    }
+
+    function checkGameOver() {
+        let msg = "";
+        if (stats.estabilidad <= 0) msg = "🏴 Caos total: Los estados miembros han entrado en guerra civil.";
+        if (stats.economia <= 0) msg = "💸 Bancarrota: El Euro ha desaparecido y los mercados han colapsado.";
+        if (stats.clima <= 0) msg = "🔥 Ecocidio: Los cambios irreversibles han hecho Europa inhabitable.";
+        if (stats.popularidad <= 0) msg = "🔥 Revolución: El pueblo ha tomado el Parlamento y te ha destituido.";
+
+        if (msg) {
+            document.getElementById('story-text').innerHTML = `<h2 style="color:var(--danger)">MISIÓN ABORTADA</h2><p>${msg}</p>`;
+            document.getElementById('options').innerHTML = '<button onclick="location.reload()" style="text-align:center;">REINTENTAR DESDE EL PRESENTE</button>';
+            return true;
+        }
+        return false;
+    }
+
+    const starContainer = document.getElementById('stars-container');
+    for (let i = 0; i < 100; i++) {
+        const star = document.createElement('div');
+        star.className = 'star';
+        star.style.width = star.style.height = (Math.random() * 2 + 1) + 'px';
+        star.style.left = Math.random() * 100 + '%';
+        star.style.top = Math.random() * 100 + '%';
+        star.style.setProperty('--duration', (Math.random() * 10 + 5) + 's');
+        starContainer.appendChild(star);
+    }
+</script>
+</body>
+</html>
